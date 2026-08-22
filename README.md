@@ -40,15 +40,27 @@
 pip install -r requirements.txt
 playwright install chromium
 
-export ANTHROPIC_API_KEY=...        # для Claude Agent SDK
-export TELEGRAM_BOT_TOKEN=...       # получить у @BotFather
-export TELEGRAM_CHAT_ID=...         # свой chat_id, узнать через /start в логах бота
-export DELIVERY_ADDRESS="Город, улица, дом"   # адрес доставки для Яндекс.Лавки
+cp .env.example .env   # впишите в .env свои значения — файл не коммитится
+```
 
+`.env` (создаётся из `.env.example`, реальные значения — только у вас локально):
+
+```
+TELEGRAM_BOT_TOKEN=...       # получить у @BotFather
+TELEGRAM_CHAT_ID=...         # свой chat_id, узнать через /start в логах бота
+ANTHROPIC_API_KEY=...        # для Claude Agent SDK
+DELIVERY_ADDRESS=Город, улица, дом   # адрес доставки для Яндекс.Лавки
+```
+
+```bash
 python3 db.py              # создаст grocery.db и покажет текущие низкие остатки
 python3 telegram_bot.py    # в одном терминале
 python3 scheduler.py       # в другом терминале — ежедневные пуши
 ```
+
+Если токен бота когда-либо "засветился" (например, случайно вставлен в чат или
+в публичный репозиторий) — считайте его скомпрометированным и сразу отзовите
+через @BotFather (`/mybots` → бот → API Token → Revoke current token).
 
 ## Проверить логику без Telegram и без токенов
 

@@ -8,6 +8,10 @@ scheduler.py — ежедневный проактивный пуш. Запус�
 import asyncio
 import os
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from telegram import Bot
 

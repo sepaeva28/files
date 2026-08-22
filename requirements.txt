@@ -2,3 +2,4 @@ claude-agent-sdk
 python-telegram-bot>=21.0
 apscheduler>=3.10
 playwright>=1.44
+python-dotenv>=1.0

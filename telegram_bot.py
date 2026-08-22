@@ -8,6 +8,7 @@ telegram_bot.py — интерфейс. Требует переменную ок
 из on_order_callback(), то есть только в ответ на нажатие кнопки в Telegram.
 Модель (orchestrator.ask_agent) не имеет доступа к этому пути.
 """
+import asyncio
 import logging
 import os
 
@@ -23,11 +24,14 @@ from telegram.ext import (
 
 import db
 from orchestrator import ask_agent
+from price_check import search_prices
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("grocery-bot")
 
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+DELIVERY_ADDRESS = os.environ.get("DELIVERY_ADDRESS")
+STORE_NAME = "Яндекс.Лавка"
 
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -47,17 +51,31 @@ async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def cmd_order(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Собрать черновик заказа из низких остатков и отправить на подтверждение."""
+    """Собрать черновик заказа из низких остатков, подобрать цены в Яндекс.Лавке и отправить на подтверждение."""
     low = db.get_low_stock()
     if not low:
         await update.message.reply_text("Заказывать пока нечего — всё в достатке.")
         return
 
-    # На этом этапе price_check.compare_prices() должен подставить реальные цены
-    # и магазин — см. price_check.py. Здесь пока берём позиции без цены,
-    # чтобы подтверждение всё равно показывало точный список товаров.
-    items = [{"item": i["name"], "qty": i["min_threshold"] * 2, "unit": i["unit"]} for i in low]
-    order_id = db.create_order(items, store=None, total=None)
+    await update.message.reply_text("Ищу цены в Яндекс.Лавке…")
+    found = await asyncio.gather(
+        *(search_prices(i["name"], address=DELIVERY_ADDRESS) for i in low)
+    )
+
+    items = []
+    total = 0.0
+    any_price_found = False
+    for low_item, matches in zip(low, found):
+        cheapest = next((r for r in matches if r.price is not None), None)
+        item = {"item": low_item["name"], "qty": low_item["min_threshold"] * 2, "unit": low_item["unit"]}
+        if cheapest:
+            item["price"] = cheapest.price
+            item["matched_name"] = cheapest.item
+            total += cheapest.price
+            any_price_found = True
+        items.append(item)
+
+    order_id = db.create_order(items, store=STORE_NAME, total=total if any_price_found else None)
     await send_order_for_confirmation(update.effective_chat.id, order_id, context)
 
 

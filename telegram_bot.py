@@ -79,9 +79,17 @@ async def cmd_order(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await send_order_for_confirmation(update.effective_chat.id, order_id, context)
 
 
+def _format_order_line(item: dict) -> str:
+    base = f"{item['item']} — {item['qty']}{item['unit']}"
+    if item.get("price") is not None:
+        matched = item.get("matched_name", item["item"])
+        return f"{base} → {matched} — {item['price']}₽"
+    return f"{base} (цена не найдена)"
+
+
 async def send_order_for_confirmation(chat_id: int, order_id: int, context: ContextTypes.DEFAULT_TYPE) -> None:
     order = db.get_order(order_id)
-    lines = [f"{it['item']} — {it['qty']}{it['unit']}" for it in order["items"]]
+    lines = [_format_order_line(it) for it in order["items"]]
     total_line = f"\nИтого: {order['total']}₽" if order["total"] else ""
     store_line = f" в {order['store']}" if order["store"] else ""
     text = f"Заказ #{order_id}{store_line}:\n" + "\n".join(lines) + total_line
